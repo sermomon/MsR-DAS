@@ -5,7 +5,7 @@ import matplotlib.patches as mpatches
 from matplotlib.figure import Figure
 from matplotlib.axes import Axes
 
-from processing import spectral_decomposition, normalize_band
+from .processing import multispectral_composite
 
 def plot_rgb(
     tr: np.ndarray,
@@ -14,7 +14,7 @@ def plot_rgb(
     dist: np.ndarray | None = None,
     time: np.ndarray | None = None,
     order: int = 5,
-    perc: float = 90,
+    perc: float = 95,
     band_labels: list[str] | None = None,
     band_colors: list[str] | None = None,
     show_legend: bool = True,
@@ -32,8 +32,8 @@ def plot_rgb(
     Plot a RGB composite image from DAS strain data using spectral decomposition.
 
     Applies bandpass filtering to decompose the input strain data into three
-    frequency bands, normalizes each band independently, and displays them as
-    the R, G, and B channels of a composite image.
+    frequency bands, computes the band energy, normalizes each band independently,
+    and displays them as the R, G, and B channels of a composite image.
 
     Parameters
     ----------
@@ -54,7 +54,7 @@ def plot_rgb(
         Butterworth filter order (default: 5).
     perc : float, optional
         Percentile used for per-band normalization, in the range (0, 100]
-        (default: 90).
+        (default: 95).
     band_labels : list of str, optional
         Custom labels for the three bands shown in the legend. Defaults to
         ['B1: {f_low}–{f_high} Hz', ...].
@@ -100,13 +100,11 @@ def plot_rgb(
     if band_colors is None:
         band_colors = ["red", "green", "blue"]
 
-    tr_stack = spectral_decomposition(tr, fs, bands, order=order, stack=True)
-    norm_stack = normalize_band(tr_stack, perc=perc)          # (3, n_channels, n_samples)
-    rgb = np.stack([norm_stack[0], norm_stack[1], norm_stack[2]], axis=-1)  # (n_channels, n_samples, 3)
+    rgb = multispectral_composite(tr, fs, bands, order=order, perc=perc)
 
     t0, t1 = (time[0],  time[-1])  if time is not None else (0, tr.shape[1] - 1)
     d0, d1 = (dist[0], dist[-1]) if dist is not None else (0, tr.shape[0] - 1)
-    extent = [t0, t1, d1, d0]  # [left, right, bottom, top] — d1 bottom so depth increases downward
+    extent = [t0, t1, d1, d0]
 
     if ax is None:
         fig, ax = plt.subplots(figsize=figsize)

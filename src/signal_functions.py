@@ -1,3 +1,12 @@
+"""
+Spectrogram and filtering helpers.
+
+These functions come from the LT-Acoustic-Feature-Extractor repository by
+Dídac Diego-Tortosa (https://github.com/ddietor/LT-Acoustic-Feature-Extractor),
+which implements the methodology of Diego-Tortosa et al. (2025),
+J. Mar. Sci. Eng. 13(3), 454, https://doi.org/10.3390/jmse13030454.
+"""
+
 # %% Libs:
 import numpy as np
 import matplotlib.pyplot as plt

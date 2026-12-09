@@ -1,11 +1,11 @@
 # Multispectral Representation of DAS data
-This project provides scripts to test the Multispectral Representation of DAS data (MsR-DAS) methods described in:
+This repository contains the code of the Multispectral Representation of DAS data (MsR-DAS) methods and the scripts that reproduce the experiments of:
 
-Morell-Monzó, S., Diego-Tortosa, D., Pérez-Arjona, I., Espinosa, V. (2026) **Multispectral Representation of Distributed Acoustic Sensing data: an approach for physically interpretable feature extraction and visualization**. ArXiv: https://doi.org/10.48550/arXiv.2604.07290
+Morell-Monzó, S., Diego-Tortosa, D., Pérez-Arjona, I., Espinosa, V. (2026) **Multispectral representation of Distributed Acoustic Sensing data: A framework for physically interpretable feature extraction and visualisation**. *Applied Ocean Research* 176, 105281. https://doi.org/10.1016/j.apor.2026.105281 (preprint: https://doi.org/10.48550/arXiv.2604.07290)
 
 <img width="5410" height="1245" alt="msr-das-scheme" src="https://github.com/user-attachments/assets/f7b5ae6a-2bca-400c-8ac0-42268b9c981e" />
 
-If you use this repository in your research, a citation to the manuscript would be appreciated.
+If you use this repository in your research, a citation to the article would be appreciated.
 
 ## Requirements
 After cloning the repository:
@@ -16,10 +16,7 @@ cd MsR-DAS
 
 Python >= 3.11 is required. It is recommended to use a virtual environment:
 ```
-# Create virtual environment:
 python -m venv venv
-
-# Activate environment (Linux / macOS):
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 ```
 
@@ -28,10 +25,25 @@ Upgrade pip and install dependencies:
 pip install --upgrade pip
 pip install -r requirements.txt
 ```
+For GPU training (Experiment 3), install the PyTorch build that matches your CUDA version following https://pytorch.org/get-started/locally/.
+
+## Method in `src/`
+
+The pipeline of Section 2 of the article is implemented in `src/processing.py`:
+
+| Step | Article | Function |
+|---|---|---|
+| Spectral decomposition, 5th-order zero-phase Butterworth band-pass filters | Eq. (2) | `spectral_decomposition` |
+| Band energy as instantaneous power, $E_k = \|x_k\|^2$ | Eq. (3) | `band_energy` |
+| Percentile-based normalisation, $p = 95$ | Eq. (4) | `normalize_band` |
+| Full pipeline, returns an `(n_channels, n_samples, n_bands)` cube in [0, 1] | Section 2.2 | `multispectral_composite` |
+| 8-bit encoding and Lanczos rescaling for CNN datasets | Section 2.4.4 | `rescale_image`, `save_raw_image` |
+
+`src/data_io.py` reads OOI files through [das4whales](https://github.com/DAS4Whales/DAS4whales) and builds the names and URLs of the C1 files. `src/signal_functions.py` contains the spectrogram helpers of [LT-Acoustic-Feature-Extractor](https://github.com/ddietor/LT-Acoustic-Feature-Extractor).
 
 ## Main notebook
 
-An example workflow is implemented in `MSR-DAS_example.ipyn`. 
+An example workflow is implemented in `MSR-DAS_example.ipynb`. 
 This notebook serves as the main entry point of the project and some functionalities in a reproducible step-by-step manner.
 
 ### Pipeline description
@@ -58,44 +70,64 @@ Three frequency bands are selected to separate the different acoustic components
 - Green band (B2): Fin Whale type-A vocalizations (20-28 Hz)
 - Blue band (B3): Low-frequency noise (3-15 Hz)
 
-The `spectral_decomposition` function is applied to extract the contribution of each frequency band, and each band is normalized before RGB composition.
+The `spectral_decomposition` function is applied to extract the contribution of each frequency band. The band energy is computed with `band_energy` and each band is normalized with `normalize_band` (95th percentile) before RGB composition.
 
 Finally, the conventional DAS representation (15-27 Hz) is compared with the proposed MsR representation. In the MsR image, the different Fin Whale vocalization types are highlighted by different colors, allowing type-B and type-A vocalizations to be visually distinguished in red and green, respectively.
 
-## Repository structure
+## Reproducing the article
 
-The project is organized as follows:
+The scripts in `notebooks/` reproduce every figure and table of the article. They are Python files split into `#%%` cells, so they can be run cell by cell in VS Code, Spyder or PyCharm, or as plain scripts (`python notebooks/01_fig2_visualisation.py`). Each script starts with a description of what it reproduces and an `INPUTS` / `OUTPUTS` / `CONFIG` block with all its parameters. Run them from their own folder, or from the repository root as plain scripts.
+
+Data and results locations are set once in `notebooks/config.py`. By default, raw files go to `data/raw/`, the Experiment 3 images to `data/exp3_images/`, and outputs to `results/<experiment>/`.
+
+| Script | Reproduces |
+|---|---|
+| `00_download_data.py` | Downloads the OOI RAPID files (Wilcock, 2023) used by the other scripts |
+| `01_fig2_visualisation.py` | Fig. 2. Single-band strain (16–28 Hz) vs RGB composite (16–28 / 30–40 / 40–60 Hz) |
+| `02_fig3_finwhale_call_types.py` | Fig. 3. Fin whale type-A and type-B calls in nine one-minute windows |
+| `03_fig4_fig5_bluewhale.py` | Figs. 4 and 5. Blue whale calls overlaid by fin whale notes |
+| `04_fig6_kmeans_clustering.py` | Fig. 6. Pixel-wise k-means clustering into four groups |
+| `05a_exp3_build_dataset.py` | Experiment 3 image dataset (C1, first 16 300 channels, 1024 px) |
+| `05b_exp3_cross_validation.py` | ResNet-18 trained with 5-fold stratified cross-validation repeated 6 times |
+| `05c_exp3_tables.py` | Table 1 (metrics), Table 2 (confusion matrix) and the training statistics of Section 3.3 |
+
+### Data
+
+All recordings come from the public dataset *RAPID: Distributed Acoustic Sensing on the OOI's Regional Cabled Array* (Wilcock, 2023, https://doi.org/10.58046/5J60-FJ89). `00_download_data.py` downloads the files of Figs. 2, 3 and 6 by default. The Experiment 3 subset (C1, 2021-11-03 22:08:02 to 2021-11-05 14:06:02 UTC, about 2400 one-minute files) is very large and is only downloaded when `DOWNLOAD_EXP3_FILES = True`. Point `RAW_DIR` in `notebooks/config.py` to a disk with enough space before enabling it.
+
+The recordings of Figs. 4 and 5 (2021-11-02) are not part of the C1 session. Set their local paths at the top of `03_fig4_fig5_bluewhale.py`.
+
+### Experiment 3 labels
+
+Each image is labelled as whale-absent (class 0) or whale-present (class 1). The labels are stored in `data/exp3_labels.csv` with the columns `filename` and `class`. If the file is missing, `05a_exp3_build_dataset.py` writes an empty template to fill in.
+
+### Expected runtime and resources
+
+Figs. 2 and 3 load the whole fibre and need several GB of RAM; `CHANNEL_STRIDE` can be increased to reduce memory use. The cross-validation trains 30 ResNet-18 models and needs a GPU. Results are written after every run, and per-run predictions are kept so the tables can be recomputed without retraining.
+
+## Repository structure
 
 ```
 MsR-DAS
-│
 ├── LICENSE
 ├── README.md
 ├── CITATION.cff
-├── MSR-DAS_example.ipynb # MsR-DAS example application notebook
-├── .gitignore
+├── MSR-DAS_example.ipynb        # Step-by-step example of the method
 ├── requirements.txt
-│
-├── notebooks/
-│ └── ... # Additional notebooks developed for other sections of the manuscript
-│
 ├── src/
-│ ├── init.py
-│ ├── download_url_file.py
-│ ├── plot.py
-│ ├── processing.py
-│ ├── signal_functions.py
-│ └── utils.py
-│
-…   # Default directory for the pipeline outputs
-│
-└── results/
-
-```
-
----
-
-## In preparation
-```
-- Completing, cleaning, and improving the notebooks in the `notebooks/` folder.
+│   ├── processing.py            # Spectral decomposition, band energy, normalisation, image export
+│   ├── data_io.py               # OOI file names, URLs and reading through das4whales
+│   ├── plot.py                  # RGB composite plotting
+│   ├── download_url_file.py
+│   ├── signal_functions.py      # Spectrogram helpers (LT-Acoustic-Feature-Extractor)
+│   └── utils.py
+├── notebooks/
+│   ├── config.py                # Data and results paths
+│   ├── figure_helpers.py        # Plotting helpers shared by the figure scripts
+│   └── 00_ ... 05c_*.py         # One script per figure or table (see above)
+├── data/
+│   ├── exp3_labels.csv          # Experiment 3 labels
+│   ├── raw/                     # Downloaded HDF5 files (not tracked)
+│   └── exp3_images/             # Experiment 3 images (not tracked)
+└── results/                     # Outputs (not tracked)
 ```

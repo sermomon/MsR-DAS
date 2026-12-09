@@ -11,6 +11,8 @@ env.bak/
 venv.bak/
 
 # Data / test folders
+data/*
+!data/README.md
 **/test/
 **/data_test/
 **/results/

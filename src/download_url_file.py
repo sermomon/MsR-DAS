@@ -10,6 +10,10 @@ def download_url_file(url: str, output_dir: str | Path) -> Path:
     """
     Download a file from a URL into the specified directory.
 
+    The file is first written with a '.part' suffix and renamed when the
+    download completes, so an interrupted download is never mistaken for a
+    complete file.
+
     Parameters
     ----------
     url : str
@@ -32,13 +36,15 @@ def download_url_file(url: str, output_dir: str | Path) -> Path:
         print(f"✓ File already exists:\n{filepath}")
         return filepath
 
+    partial_path = filepath.with_name(filepath.name + ".part")
+
     with requests.get(url, stream=True, timeout=60) as response:
         response.raise_for_status()
 
         total_size = int(response.headers.get("content-length", 0))
 
         with (
-            open(filepath, "wb") as f,
+            open(partial_path, "wb") as f,
             tqdm(
                 total=total_size,
                 unit="B",
@@ -51,6 +57,8 @@ def download_url_file(url: str, output_dir: str | Path) -> Path:
                 if chunk:
                     f.write(chunk)
                     progress.update(len(chunk))
+
+    partial_path.replace(filepath)
 
     print(f"✓ Download completed:\n{filepath}")
     return filepath

@@ -6,6 +6,8 @@ import scipy.signal as sp
 import matplotlib.image as mpimg
 from PIL import Image
 
+from .utils import log
+
 def spectral_decomposition(
     tr: np.ndarray,
     fs: float,
@@ -59,14 +61,39 @@ def spectral_decomposition(
     return np.stack(filtered, axis=0) if stack else filtered
 
 
-def normalize_band(data: np.ndarray, perc: float = 90) -> np.ndarray:
+def band_energy(data: np.ndarray | list[np.ndarray]) -> np.ndarray | list[np.ndarray]:
+    """
+    Compute the band energy as the instantaneous power of band-limited signals.
+
+    Implements Eq. (3) of Morell-Monzó et al. (2026): E_k(s, t) = |x_k(s, t)|^2.
+
+    Parameters
+    ----------
+    data : np.ndarray or list of np.ndarray
+        Band-limited signal(s) x_k(s, t), as returned by spectral_decomposition.
+        Either a 2D array (n_channels, n_samples), a 3D stack
+        (n_bands, n_channels, n_samples), or a list of 2D arrays.
+
+    Returns
+    -------
+    np.ndarray or list of np.ndarray
+        Band energy E_k(s, t) with the same shape and container type as the input.
+    """
+
+    if isinstance(data, list):
+        return [np.abs(x) ** 2 for x in data]
+    return np.abs(data) ** 2
+
+
+def normalize_band(data: np.ndarray, perc: float = 95) -> np.ndarray:
     """
     Normalize a 2D array (or stack of bands) to [0, 1] by percentile-based
     absolute clipping.
 
-    Computes the given percentile of the absolute values and clips the result
-    to [0, 1]. When a 3D stack is provided, each band is normalized independently.
-    Useful for robust normalization in the presence of outliers.
+    Implements Eq. (4) of Morell-Monzó et al. (2026):
+    E_hat_k = clip(|E_k| / v_k, 0, 1), with v_k the p-th percentile of |E_k|.
+    When a 3D stack is provided, each band is normalized independently.
+    The input is expected to be the band energy E_k (see band_energy).
 
     Parameters
     ----------
@@ -77,7 +104,7 @@ def normalize_band(data: np.ndarray, perc: float = 90) -> np.ndarray:
           spectral_decomposition(..., stack=True).
     perc : float, optional
         Percentile used as normalization reference, in the range (0, 100]
-        (default: 90).
+        (default: 95, the value used in the article).
 
     Returns
     -------
@@ -109,7 +136,7 @@ def _normalize_single(data: np.ndarray, perc: float) -> np.ndarray:
     return np.clip(np.abs(data) / v, 0, 1)
 
 
-def get_clim(data: np.ndarray, perc: float = 90) -> tuple[float, float]:
+def get_clim(data: np.ndarray, perc: float = 95) -> tuple[float, float]:
     """
     Compute symmetric color limits (vmin, vmax) for a 2D array.
 
@@ -119,7 +146,7 @@ def get_clim(data: np.ndarray, perc: float = 90) -> tuple[float, float]:
         Input 2D array of shape (n_channels, n_samples).
     perc : float, optional
         Percentile used to define the amplitude limit, in the range (0, 100]
-        (default: 90).
+        (default: 95, the value used in the article).
 
     Returns
     -------
@@ -138,6 +165,52 @@ def get_clim(data: np.ndarray, perc: float = 90) -> tuple[float, float]:
         )
 
     return -v, v
+
+
+def multispectral_composite(
+    tr: np.ndarray,
+    fs: float,
+    bands: list[list[float]],
+    order: int = 5,
+    perc: float = 95,
+) -> np.ndarray:
+    """
+    Build a normalized multispectral cube from DAS strain data.
+
+    Applies the full pipeline of Section 2 of Morell-Monzó et al. (2026):
+    spectral decomposition with zero-phase Butterworth band-pass filters (Eq. 2),
+    band energy as instantaneous power (Eq. 3), and independent percentile-based
+    normalization of each band (Eq. 4). Bands are processed one at a time to
+    limit peak memory usage.
+
+    Parameters
+    ----------
+    tr : np.ndarray
+        2D DAS strain array of shape (n_channels, n_samples).
+    fs : float
+        Sampling frequency [Hz].
+    bands : list of [f_low, f_high]
+        Frequency bands [Hz]. The order of the list defines the order of the
+        output channels (e.g. [R, G, B] for an RGB composite).
+    order : int, optional
+        Butterworth filter order (default: 5).
+    perc : float, optional
+        Normalization percentile p (default: 95).
+
+    Returns
+    -------
+    np.ndarray
+        Array of shape (n_channels, n_samples, n_bands) with values in [0, 1],
+        stored as float32.
+    """
+
+    cube = np.empty((tr.shape[0], tr.shape[1], len(bands)), dtype=np.float32)
+    for k, band in enumerate(bands):
+        x_k = spectral_decomposition(tr, fs, [band], order=order)[0]
+        cube[:, :, k] = normalize_band(band_energy(x_k), perc=perc)
+        del x_k
+    return cube
+
 
 def crop_data(
     data: np.ndarray,
