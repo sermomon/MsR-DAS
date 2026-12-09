@@ -7,7 +7,7 @@ Morell-Monzó, S., Diego-Tortosa, D., Pérez-Arjona, I., Espinosa, V. (2026) **M
 
 If you use this repository in your research, a citation to the article would be appreciated.
 
-## Requirements
+## Requirements:
 After cloning the repository:
 ```
 git clone https://github.com/sermomon/MsR-DAS.git
@@ -27,7 +27,7 @@ pip install -r requirements.txt
 ```
 For GPU training (Experiment 3), install the PyTorch build that matches your CUDA version following https://pytorch.org/get-started/locally/.
 
-## Method in `src/`
+## Method in `src/`:
 
 The pipeline of Section 2 of the article is implemented in `src/processing.py`:
 
@@ -41,7 +41,7 @@ The pipeline of Section 2 of the article is implemented in `src/processing.py`:
 
 `src/data_io.py` reads OOI files through [das4whales](https://github.com/DAS4Whales/DAS4whales) and builds the names and URLs of the C1 files. `src/signal_functions.py` contains the spectrogram helpers of [LT-Acoustic-Feature-Extractor](https://github.com/ddietor/LT-Acoustic-Feature-Extractor).
 
-## Main notebook
+## Notebook example:
 
 An example workflow is implemented in `MSR-DAS_example.ipynb`. 
 This notebook serves as the main entry point of the project and some functionalities in a reproducible step-by-step manner.
@@ -74,7 +74,7 @@ The `spectral_decomposition` function is applied to extract the contribution of 
 
 Finally, the conventional DAS representation (15-27 Hz) is compared with the proposed MsR representation. In the MsR image, the different Fin Whale vocalization types are highlighted by different colors, allowing type-B and type-A vocalizations to be visually distinguished in red and green, respectively.
 
-## Reproducing the article
+## Reproducing the article:
 
 The scripts in `notebooks/` reproduce every figure and table of the article. They are Python files split into `#%%` cells, so they can be run cell by cell in VS Code, Spyder or PyCharm, or as plain scripts (`python notebooks/01_fig2_visualisation.py`). Each script starts with a description of what it reproduces and an `INPUTS` / `OUTPUTS` / `CONFIG` block with all its parameters. Run them from their own folder, or from the repository root as plain scripts.
 
@@ -91,7 +91,7 @@ Data and results locations are set once in `notebooks/config.py`. By default, ra
 | `05b_exp3_cross_validation.py` | ResNet-18 trained with 5-fold stratified cross-validation repeated 6 times |
 | `05c_exp3_tables.py` | Table 1 (metrics), Table 2 (confusion matrix) and the training statistics of Section 3.3 |
 
-### Data
+### Data:
 
 All recordings come from the public dataset *RAPID: Distributed Acoustic Sensing on the OOI's Regional Cabled Array* (Wilcock, 2023, https://doi.org/10.58046/5J60-FJ89). `00_download_data.py` downloads the files of Figs. 2, 3 and 6 by default. The Experiment 3 subset (C1, 2021-11-03 22:08:02 to 2021-11-05 14:06:02 UTC, about 2400 one-minute files) is very large and is only downloaded when `DOWNLOAD_EXP3_FILES = True`. Point `RAW_DIR` in `notebooks/config.py` to a disk with enough space before enabling it.
 
@@ -105,7 +105,7 @@ Each image is labelled as whale-absent (class 0) or whale-present (class 1). The
 
 Figs. 2 and 3 load the whole fibre and need several GB of RAM; `CHANNEL_STRIDE` can be increased to reduce memory use. The cross-validation trains 30 ResNet-18 models and needs a GPU. Results are written after every run, and per-run predictions are kept so the tables can be recomputed without retraining.
 
-## Repository structure
+## Repository structure:
 
 ```
 MsR-DAS
